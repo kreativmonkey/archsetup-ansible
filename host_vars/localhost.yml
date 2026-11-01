@@ -117,3 +117,9 @@ openvpn_tunnels:
         {{ lookup('community.general.bitwarden', 'Puzzle VPN',
                   field='RoutingDomains') | first | split(',') | map('trim')
            | list }}
+
+# --- whisrs -----------------------------------------------------------------
+# base mangled German tech terms (PVC came out as "pfc", CNPG as "cmpg").
+# large-v3-turbo is large-v3 with a pruned decoder: close to large accuracy at
+# a fraction of the decode time, which keeps dictation usable on the CPU.
+whisrs_model: large-v3-turbo
