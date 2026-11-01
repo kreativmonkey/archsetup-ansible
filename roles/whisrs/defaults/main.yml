@@ -12,6 +12,11 @@ whisrs_user: "{{ system_users[0].name }}"
 whisrs_language: de
 whisrs_model: base
 
+# Cargo features whisrs is built with. "vulkan" runs whisper on the GPU; without
+# a GPU backend whisper falls back to the CPU, where large models take minutes
+# per dictation. The role pulls in the Vulkan build dependencies when it is set.
+whisrs_cargo_features: []
+
 # Transcription backend. local-whisper keeps the audio on this machine.
 whisrs_backend: local-whisper
 

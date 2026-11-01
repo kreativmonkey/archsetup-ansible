@@ -9,6 +9,20 @@
     state: present
   become: true
 
+# whisper.cpp compiles its Vulkan shaders at build time, so the headers and
+# glslc (shaderc) are build dependencies, the Mesa driver a runtime one.
+- name: Install the Vulkan build dependencies for whisrs
+  community.general.pacman:
+    name:
+      - cmake
+      - shaderc
+      - vulkan-headers
+      - vulkan-icd-loader
+      - vulkan-radeon
+    state: present
+  become: true
+  when: "'vulkan' in whisrs_cargo_features"
+
 # ~/.bashrc belongs to the user, so a single managed line is the most this role
 # may take. Needed because whisrs lands in ~/.cargo/bin.
 - name: Put the cargo bin directory on the PATH of {{ whisrs_user }}
@@ -23,15 +37,20 @@
   become: true
 
 # cargo has no state-aware module. It reports "Installed package" on a real
-# install and "Ignored package ... already installed" otherwise, which is the
-# only handle for changed_when there is.
+# install, "Replaced package" when the feature set changed, and "Ignored
+# package ... already installed" otherwise, which is the only handle for
+# changed_when there is. cargo prints these to stderr.
 - name: Install whisrs with cargo
   ansible.builtin.command:
-    cmd: cargo install whisrs --locked
+    cmd: >-
+      cargo install whisrs --locked
+      {{ '--features ' ~ (whisrs_cargo_features | join(',')) if whisrs_cargo_features else '' }}
   become: true
   become_user: "{{ whisrs_user }}"
   register: __whisrs_cargo_install
-  changed_when: "'Installed' in __whisrs_cargo_install.stdout"
+  changed_when: >-
+    __whisrs_cargo_install.stderr is search('(Installed|Replaced) package')
+  notify: Restart whisrs
   environment:
     PATH: "/home/{{ whisrs_user }}/.cargo/bin:/usr/bin:/bin"
 

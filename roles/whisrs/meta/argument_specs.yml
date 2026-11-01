@@ -31,6 +31,15 @@ argument_specs:
             Hugging Face and points whisrs at that file. Bigger is more accurate
             and slower; C(small) buys noticeably better German. The C(.en)
             variants are English-only.
+      whisrs_cargo_features:
+        type: list
+        elements: str
+        required: false
+        default: []
+        description:
+          - >-
+            Cargo features whisrs is built with. C(vulkan) runs whisper on the
+            GPU and installs the Vulkan build dependencies.
       whisrs_backend:
         type: str
         required: false
