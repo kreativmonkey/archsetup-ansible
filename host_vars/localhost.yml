@@ -121,5 +121,6 @@ openvpn_tunnels:
 # --- whisrs -----------------------------------------------------------------
 # base mangled German tech terms (PVC came out as "pfc", CNPG as "cmpg").
 # large-v3-turbo is large-v3 with a pruned decoder: close to large accuracy at
-# a fraction of the decode time, which keeps dictation usable on the CPU.
-whisrs_model: large-v3-turbo
+# a fraction of the decode time. q5_0 because the full f16 file took minutes
+# per dictation on the CPU (whisrs is built without a GPU backend).
+whisrs_model: large-v3-turbo-q5_0
