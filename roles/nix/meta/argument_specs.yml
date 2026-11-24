@@ -5,7 +5,8 @@ argument_specs:
     description:
       - >-
         Installs nix, starts the daemon, puts the listed users into the
-        nix-users group and sets the number of parallel build jobs.
+        nix-users group, sets the number of parallel build jobs and enables
+        the experimental features.
     options:
       nix_users:
         type: list
@@ -21,6 +22,18 @@ argument_specs:
           - >-
             Value of C(max-jobs) in /etc/nix/nix.conf. C(auto) is one job per
             core.
+      nix_experimental_features:
+        type: list
+        elements: str
+        required: false
+        default:
+          - nix-command
+          - flakes
+        description:
+          - >-
+            Value of C(extra-experimental-features) in /etc/nix/nix.conf. The
+            dev shells and the garbage collection timer need C(nix-command)
+            and C(flakes). An empty list removes the directive.
       nix_extra_substituters:
         type: list
         elements: str

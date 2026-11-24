@@ -66,6 +66,20 @@
   become: true
   notify: Restart nix daemon
 
+# extra-* adds to whatever nix enables by default instead of replacing it.
+- name: Enable the experimental nix features
+  ansible.builtin.lineinfile:
+    path: /etc/nix/nix.conf
+    regexp: '^\s*extra-experimental-features\s*='
+    line: "extra-experimental-features = {{ nix_experimental_features | join(' ') }}"
+    insertafter: EOF
+    state: "{{ (nix_experimental_features | length > 0) | ternary('present', 'absent') }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart nix daemon
+
 # Configured system-wide instead of making users trusted: a trusted user can
 # add any substituter and key, which is root on the host.
 - name: Set the extra binary caches

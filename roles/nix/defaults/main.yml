@@ -9,6 +9,13 @@ nix_users:
 # most of the machine idle during a build.
 nix_max_jobs: auto
 
+# Experimental nix features enabled system-wide. The dev shells (`nix develop`)
+# need nix-command and flakes, and so does nix-gc.service, which runs as root
+# and never reads a user's ~/.config/nix/nix.conf.
+nix_experimental_features:
+  - nix-command
+  - flakes
+
 # Binary caches added on top of cache.nixos.org, system-wide. Every user of the
 # daemon can pull from them without being a trusted user.
 nix_extra_substituters:

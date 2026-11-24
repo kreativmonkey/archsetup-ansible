@@ -1,7 +1,8 @@
 # nix
 
 Installs the nix package manager, starts `nix-daemon`, puts the configured users
-into the `nix-users` group, sets `max-jobs`, adds extra binary caches (by default
+into the `nix-users` group, sets `max-jobs`, enables the experimental features
+`nix-command` and `flakes`, adds extra binary caches (by default
 `cache.numtide.com`) and enables a weekly garbage
 collection timer for unreachable store paths.
 
@@ -30,7 +31,10 @@ work.
 - **The `nix-users` membership goes through `system_user`**, the role that owns
   groups.
 - **`nix-gc.timer` only runs `nix store gc`**. It removes unreachable store paths
-  but keeps profile generations available for rollback.
+  but keeps profile generations available for rollback. The unit runs as root and
+  needs `nix-command` from the system-wide `nix.conf`; a user's
+  `~/.config/nix/nix.conf` does not reach it, which left the timer failing every
+  week before the role enabled the feature.
 - **Extra caches are configured system-wide**, not by making users
   `trusted-users`. A trusted user can add arbitrary substituters and keys, which
   amounts to root on the host. The `extra-*` directives add to the defaults
