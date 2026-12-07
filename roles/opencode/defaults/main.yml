@@ -25,12 +25,12 @@ opencode_permissions:
 
 opencode_plugins: []
 
-opencode_model: "llama-server/qwen3.6"
-opencode_small_model: "llama-server/qwen3.6"
+opencode_model: "llama-server/qwen4"
+opencode_small_model: "llama-server/qwen4"
 
 opencode_agents:
   plan:
-    model: "llama-server/qwen3.6"
+    model: "llama-server/qwen4"
     steps: 8
     strategy: "comprehensive"
     instruction: |
@@ -38,13 +38,13 @@ opencode_agents:
       Break down complex tasks into independent sub-tasks suitable for sub-agents.
       Always prioritize token efficiency by summarizing context.
   build:
-    model: "llama-server/qwen3.6"
+    model: "llama-server/qwen4"
     instruction: |
       You are a TDD-focused builder.
       Every code change MUST be accompanied by a verification step or test case.
       Prefer composition over inheritance.
   doc:
-    model: "llama-server/qwen3.6"
+    model: "llama-server/qwen4"
     instruction: "Write concise, technical documentation in Markdown. Focus on 'Why' rather than 'What'."
 
 opencode_orchestration:

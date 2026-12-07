@@ -64,6 +64,19 @@
     timeout: 60
   become: true
 
+- name: Download the remaining shards of {{ llama_server_model.file | basename }}
+  ansible.builtin.get_url:
+    url: "{{ __llama_server_hf_url }}/{{ __llama_server_shard }}"
+    dest: "{{ __llama_server_model_dir }}/{{ __llama_server_shard | basename }}"
+    owner: "{{ llama_server_user }}"
+    group: "{{ llama_server_user }}"
+    mode: "0644"
+    timeout: 60
+  become: true
+  loop_control:
+    loop_var: __llama_server_shard
+  loop: "{{ llama_server_model.shards | default([]) }}"
+
 - name: Download the vision projector {{ llama_server_model.mmproj | default('') }}
   ansible.builtin.get_url:
     url: "{{ __llama_server_hf_url }}/{{ llama_server_model.mmproj }}"

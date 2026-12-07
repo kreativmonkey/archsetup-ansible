@@ -9,7 +9,7 @@ llama_server_user: "{{ system_users[0].name }}"
 # purpose — the CLI flags keep moving between builds (--no-mmap became
 # --load-mode), so an upgrade is a deliberate bump together with
 # llama_server_args.
-llama_server_release: b11435
+llama_server_release: b12994
 
 # Mesa Vulkan driver of the GPU. vulkan-radeon (RADV) for AMD, vulkan-intel for
 # Intel. On RDNA3.5 iGPUs like the Radeon 890M Vulkan beats ROCm at token
@@ -17,38 +17,45 @@ llama_server_release: b11435
 llama_server_vulkan_driver: vulkan-radeon
 
 # GGUF model from Hugging Face. mmproj is the vision projector and optional.
-# Qwen3.6-35B-A3B is a MoE with ~3B active parameters per token, which is what
-# makes it fast on a bandwidth-bound iGPU; UD-Q4_K_XL is 23 GB. The -MTP repo
-# keeps the multi-token-prediction head that the plain GGUFs strip — without
-# it --spec-type draft-mtp below has nothing to draft with.
+# Qwen4-35B-A3B is a MoE with ~3B active parameters per token, which is what
+# makes it fast on a bandwidth-bound iGPU. Unsloth splits every quant in two:
+# file 1 holds the weights (24.7 GB for UD-Q4_K_XL) including the MTP head, the
+# shard holds only the 11.5 GB per-layer n-gram table ("engram"). llama.cpp
+# finds the shard next to file 1 by its -0000N-of-0000M name.
 llama_server_model:
-  repo: unsloth/Qwen3.6-35B-A3B-MTP-GGUF
-  file: Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+  repo: unsloth/Qwen4-35B-A3B-GGUF
+  file: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+  shards:
+    - UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf
   mmproj: mmproj-F16.gguf
-  alias: qwen3.6
+  alias: qwen4
 
 # Loopback only: the API has no authentication.
 llama_server_host: 127.0.0.1
 llama_server_port: 8080
 
 # Everything else llama-server gets on its command line.
-# --load-mode none keeps the weights from sitting in RAM twice on unified
-# memory (page cache plus GPU buffer). 128k context costs only ~2.6 GB here,
-# because just 10 of the 40 Qwen3.6 layers are full attention. Sampling is the
-# Qwen recommendation for thinking mode.
-# Speculative decoding uses the model's own MTP head instead of a separate draft
-# model (a small Qwen3 would not even share the Qwen3.6 vocabulary). Measured on
-# the 890M: 27-33 t/s instead of 22, 58-82 % of the drafts accepted, image
-# input still works. Two drafted tokens is Unsloth's recommendation; MTP needs
-# --parallel 1.
+# The engram stays out of the GPU: -ot keeps it in a CPU buffer, and with
+# --lazy-mode on llama.cpp reads only the rows a token needs from the SSD
+# instead of keeping 11.5 GB resident. Lazy mode requires mmap, so the weights
+# are memory-mapped too; their page cache is clean and the kernel drops it
+# under pressure. The GPU part (weights + KV cache) has to fit the GTT limit of
+# ~31 GB. 128k context stays cheap because only 10 of the 40 layers attend
+# (sparse attention); the other 30 are linear. Sampling is the Qwen
+# recommendation for thinking mode.
+# Speculative decoding uses the model's own MTP head, drafting two tokens as
+# Unsloth recommends; MTP needs --parallel 1. Measured on the 890M: 20-23 t/s
+# generation, ~300 t/s prompt processing at 16k context.
 llama_server_args:
   - --n-gpu-layers 99
   - --flash-attn on
-  - --load-mode none
+  - --load-mode mmap
+  - --lazy-mode on
+  - --override-tensor per_layer_token_embd=CPU
   - --ctx-size 131072
   - --parallel 1
   - --jinja
-  - --temp 0.6
+  - --temp 1.0
   - --top-p 0.95
   - --top-k 20
   - --min-p 0

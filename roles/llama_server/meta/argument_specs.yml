@@ -19,7 +19,7 @@ argument_specs:
       llama_server_release:
         type: str
         required: false
-        default: b11435
+        default: b12994
         description:
           - >-
             llama.cpp release tag. Flags change between builds, so bump it
@@ -43,7 +43,17 @@ argument_specs:
           file:
             type: str
             required: true
-            description: GGUF file inside the repository.
+            description:
+              - GGUF file inside the repository, may include a subfolder.
+              - For a split model the first file, C(...-00001-of-0000N.gguf).
+          shards:
+            type: list
+            elements: str
+            required: false
+            default: []
+            description:
+              - Further files of a split model inside the repository.
+              - They are stored next to C(file), where llama.cpp picks them up.
           mmproj:
             type: str
             required: false

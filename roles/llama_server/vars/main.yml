@@ -17,7 +17,10 @@ __llama_server_archive_url: >-
 # models cannot collide on generic names like mmproj-F16.gguf.
 __llama_server_model_dir: >-
   {{ __llama_server_home }}/.local/share/models/{{ llama_server_model.repo | basename }}
-__llama_server_model_path: "{{ __llama_server_model_dir }}/{{ llama_server_model.file }}"
+# Files land flat in the model directory under their basename, whatever
+# subfolder they sit in on Hugging Face; llama.cpp looks for split shards next
+# to the first file.
+__llama_server_model_path: "{{ __llama_server_model_dir }}/{{ llama_server_model.file | basename }}"
 __llama_server_mmproj_path: >-
   {{ (__llama_server_model_dir ~ '/' ~ llama_server_model.mmproj)
      if llama_server_model.mmproj | default('') | length > 0 else '' }}
@@ -34,7 +37,7 @@ __llama_server_opencode_provider:
   # Built as an expression: a templated YAML key stays a literal string.
   models: "{{ {llama_server_model.alias: __llama_server_opencode_model} }}"
 __llama_server_opencode_model:
-  name: "{{ llama_server_model.file | regex_replace('\\.gguf$', '') }}"
+  name: "{{ llama_server_model.file | basename | regex_replace('(-\\d{5}-of-\\d{5})?\\.gguf$', '') }}"
   limit:
     context: 131072
     output: 16384
