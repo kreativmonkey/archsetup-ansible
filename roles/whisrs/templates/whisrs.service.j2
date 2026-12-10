@@ -1,7 +1,14 @@
 [Unit]
 Description=whisrs — voice-to-text daemon
 Documentation=https://github.com/y0sif/whisrs
+# whisrs types through the compositor's virtual keyboard and asks it for the
+# focused window. Started before the compositor (default.target comes up with
+# the user manager, long before login), it falls back to raw uinput keycodes
+# that the active layout (Neo) turns into garbage. Binding to the graphical
+# session starts it with the session and stops it when the session ends.
+PartOf=graphical-session.target
 After=graphical-session.target
+Requisite=graphical-session.target
 
 [Service]
 # whisrsd stays in the foreground and takes no bus name. Type=dbus lets systemd
@@ -17,4 +24,4 @@ RestartSec=3
 PassEnvironment=NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target

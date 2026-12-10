@@ -144,6 +144,14 @@
   become: true
   notify: Restart whisrs
 
+# Earlier versions hung the unit on default.target. systemctl enable does not
+# remove that link, so without this the daemon still starts before the session.
+- name: Remove the stale default.target link of the whisrs user service
+  ansible.builtin.file:
+    path: "/home/{{ whisrs_user }}/.config/systemd/user/default.target.wants/whisrs.service"
+    state: absent
+  become: true
+
 - name: Enable the whisrs user service
   ansible.builtin.systemd_service:
     name: whisrs.service
