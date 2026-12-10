@@ -29,6 +29,10 @@ __llama_server_shard_paths: >-
 __llama_server_mmproj_path: >-
   {{ (__llama_server_model_dir ~ '/' ~ llama_server_model.mmproj)
      if llama_server_model.mmproj | default('') | length > 0 else '' }}
+# Every file to fetch, as its path inside the Hugging Face repo.
+__llama_server_downloads: >-
+  {{ [llama_server_model.file] + llama_server_model.shards | default([])
+     + ([llama_server_model.mmproj] if llama_server_model.mmproj | default('') | length > 0 else []) }}
 __llama_server_hf_url: "https://huggingface.co/{{ llama_server_model.repo }}/resolve/main"
 
 __llama_server_unit_dir: "{{ __llama_server_home }}/.config/systemd/user"

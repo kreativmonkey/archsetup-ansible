@@ -53,40 +53,33 @@
   notify: Restart llama-server
 
 # A GGUF file is immutable under its name and tens of gigabytes large, so an
-# existing file is the right one — get_url only fetches what is missing.
-- name: Download {{ llama_server_model.file }}
-  ansible.builtin.get_url:
-    url: "{{ __llama_server_hf_url }}/{{ llama_server_model.file }}"
-    dest: "{{ __llama_server_model_path }}"
-    owner: "{{ llama_server_user }}"
-    group: "{{ llama_server_user }}"
-    mode: "0644"
-    timeout: 60
+# existing file is the right one. get_url cannot be trusted with that: without
+# a checksum it still sends a GET with If-Modified-Since, which Hugging Face's
+# CDN answers with 200, and so fetches every file again on every run. stat
+# decides instead, and get_url only runs for what is missing.
+- name: Check which model files are already there
+  ansible.builtin.stat:
+    path: "{{ __llama_server_model_dir }}/{{ __llama_server_download | basename }}"
+    get_checksum: false
   become: true
+  register: __llama_server_download_stat
+  loop_control:
+    loop_var: __llama_server_download
+  loop: "{{ __llama_server_downloads }}"
 
-- name: Download the remaining shards of {{ llama_server_model.file | basename }}
+- name: Download the missing model files
   ansible.builtin.get_url:
-    url: "{{ __llama_server_hf_url }}/{{ __llama_server_shard }}"
-    dest: "{{ __llama_server_model_dir }}/{{ __llama_server_shard | basename }}"
+    url: "{{ __llama_server_hf_url }}/{{ __llama_server_missing.__llama_server_download }}"
+    dest: "{{ __llama_server_model_dir }}/{{ __llama_server_missing.__llama_server_download | basename }}"
     owner: "{{ llama_server_user }}"
     group: "{{ llama_server_user }}"
     mode: "0644"
     timeout: 60
   become: true
   loop_control:
-    loop_var: __llama_server_shard
-  loop: "{{ llama_server_model.shards | default([]) }}"
-
-- name: Download the vision projector {{ llama_server_model.mmproj | default('') }}
-  ansible.builtin.get_url:
-    url: "{{ __llama_server_hf_url }}/{{ llama_server_model.mmproj }}"
-    dest: "{{ __llama_server_mmproj_path }}"
-    owner: "{{ llama_server_user }}"
-    group: "{{ llama_server_user }}"
-    mode: "0644"
-    timeout: 60
-  become: true
-  when: __llama_server_mmproj_path | length > 0
+    loop_var: __llama_server_missing
+    label: "{{ __llama_server_missing.__llama_server_download }}"
+  loop: "{{ __llama_server_download_stat.results | rejectattr('stat.exists') }}"
 
 - name: Write the llama-server user service
   ansible.builtin.template:
