@@ -8,6 +8,9 @@ After=network.target
 Type=exec
 ExecStart={{ __llama_server_link }}/llama-server \
   --model {{ __llama_server_model_path }} \
+{% if __llama_server_shard_paths | length > 0 %}
+  --shard {{ __llama_server_shard_paths | join(',') }} \
+{% endif %}
 {% if __llama_server_mmproj_path %}
   --mmproj {{ __llama_server_mmproj_path }} \
 {% endif %}
