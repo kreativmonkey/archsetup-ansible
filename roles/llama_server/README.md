@@ -2,7 +2,8 @@
 
 Runs a local LLM with llama.cpp's `llama-server` on the GPU through Vulkan, as a
 systemd user service with an OpenAI-compatible API and a web UI on
-`http://localhost:8080`. Default model is Qwen4-35B-A3B with image input
+`http://localhost:8080`. Default model is Qwen4-35B-A3B in ISTA-DASLab's
+GSQ-RCO IQ3_XXS quantization, with image input
 (vision projector) and speculative decoding through its built-in MTP head.
 
 Replaces the former `ollama` role and removes what that one left behind.
@@ -15,11 +16,11 @@ Replaces the former `ollama` role and removes what that one left behind.
     name: llama_server
   vars:
     llama_server_model:
-      repo: unsloth/Qwen4-35B-A3B-GGUF
-      file: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+      repo: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+      file: Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
       shards:
-        - UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf
-      mmproj: mmproj-F16.gguf
+        - ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf
+      mmproj: mmproj-Qwen4-35B-A3B-BF16.gguf
       alias: qwen4
 ```
 
@@ -45,6 +46,17 @@ Replaces the former `ollama` role and removes what that one left behind.
   Measured on the 890M with Qwen4-35B-A3B UD-Q4_K_XL: 20–23 t/s generation
   and ~300 t/s prompt processing at 16k context (Qwen3.6 without MTP: 18 and
   270 t/s); llama-server peaked at 22.4 GB.
+- **Quantization.** On the 890M, ISTA-DASLab's GSQ-RCO IQ3_XXS (14 GB on the
+  GPU) generates free text at 22 t/s against 16–17 t/s for Unsloth's
+  UD-Q4_K_XL (24.7 GB); code edits run at the same speed, prompt processing
+  is ~8 % slower (288 vs 313 t/s), and the GTT drops from 32 to 22 GB.
+  DASLab reports 100 % of the BF16 model on its five benchmarks; that is
+  their measurement, not ours.
+- **ngram-mod drafts next to MTP.** It proposes tokens from text already in
+  the context, which code edits and tool calls mostly repeat. A code edit
+  measured 44–61 instead of 29–30 t/s with MTP alone; free text stays at
+  16–19 t/s, so it costs nothing there. `--spec-ngram-mod-n-match 32` beat the
+  default 24 by drafting less often with more of it accepted.
 - **Images.** With `mmproj` set, the API takes `image_url` parts and opencode
   gets the model registered with image attachments. The server then treats
   its media marker (random per start, visible in `GET /props`) as an image
@@ -52,8 +64,9 @@ Replaces the former `ollama` role and removes what that one left behind.
   agent ran `curl …/props`, every further request fails with "Failed to
   tokenize prompt". Start a new session or restart the service.
 - **Split models.** Qwen4 quants come as two files: the weights and the
-  per-layer n-gram table ("engram", 11.5 GB). List every file after the first
-  under `shards`; they are stored flat next to it, where llama.cpp finds them.
+  per-layer n-gram table ("engram"). List every file after the first under
+  `shards`; they are stored flat next to it and passed with `--shard`, so a
+  shard may have any name (ISTA-DASLab ships one table for all builds).
   `-ot per_layer_token_embd=CPU` plus `--lazy-mode on` keep the engram off the
   GPU and read it from the SSD on demand; lazy mode needs `--load-mode mmap`.
 - **iGPU memory is the GTT limit**, half the RAM by default (~31 GB with

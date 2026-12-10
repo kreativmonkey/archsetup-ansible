@@ -18,9 +18,14 @@ __llama_server_archive_url: >-
 __llama_server_model_dir: >-
   {{ __llama_server_home }}/.local/share/models/{{ llama_server_model.repo | basename }}
 # Files land flat in the model directory under their basename, whatever
-# subfolder they sit in on Hugging Face; llama.cpp looks for split shards next
-# to the first file.
+# subfolder they sit in on Hugging Face.
 __llama_server_model_path: "{{ __llama_server_model_dir }}/{{ llama_server_model.file | basename }}"
+# Passed to llama-server with --shard, so a shard does not have to carry the
+# -0000N-of-0000M name of the first file (ISTA-DASLab ships one n-gram table
+# under its own name for all builds).
+__llama_server_shard_paths: >-
+  {{ (llama_server_model.shards | default([]) | map('basename')
+     | map('regex_replace', '^', __llama_server_model_dir ~ '/')) | list }}
 __llama_server_mmproj_path: >-
   {{ (__llama_server_model_dir ~ '/' ~ llama_server_model.mmproj)
      if llama_server_model.mmproj | default('') | length > 0 else '' }}

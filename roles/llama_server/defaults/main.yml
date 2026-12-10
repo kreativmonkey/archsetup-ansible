@@ -18,16 +18,20 @@ llama_server_vulkan_driver: vulkan-radeon
 
 # GGUF model from Hugging Face. mmproj is the vision projector and optional.
 # Qwen4-35B-A3B is a MoE with ~3B active parameters per token, which is what
-# makes it fast on a bandwidth-bound iGPU. Unsloth splits every quant in two:
-# file 1 holds the weights (24.7 GB for UD-Q4_K_XL) including the MTP head, the
-# shard holds only the 11.5 GB per-layer n-gram table ("engram"). llama.cpp
-# finds the shard next to file 1 by its -0000N-of-0000M name.
+# makes it fast on a bandwidth-bound iGPU. ISTA-DASLab's GSQ-RCO IQ3_XXS picks
+# a quantization type per tensor and measured 100 % of BF16 on DASLab's five
+# benchmarks at 14 GB on the GPU (Unsloth UD-Q4_K_XL: 24.7 GB). On the 890M
+# that is 22 instead of 16-17 t/s on free text, code edits are unchanged and
+# prompt processing ~8 % slower (i-quants decode slower on Vulkan).
+# The shard is the 20B per-layer n-gram table, one file for every build. Q8_0
+# instead of the recommended BF16 halves the download (21.8 GB) at 0.5 % RMSE;
+# it is read from the SSD either way, so its type costs no speed.
 llama_server_model:
-  repo: unsloth/Qwen4-35B-A3B-GGUF
-  file: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+  repo: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+  file: Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
   shards:
-    - UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf
-  mmproj: mmproj-F16.gguf
+    - ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf
+  mmproj: mmproj-Qwen4-35B-A3B-BF16.gguf
   alias: qwen4
 
 # Loopback only: the API has no authentication.
@@ -40,12 +44,16 @@ llama_server_port: 8080
 # instead of keeping 11.5 GB resident. Lazy mode requires mmap, so the weights
 # are memory-mapped too; their page cache is clean and the kernel drops it
 # under pressure. The GPU part (weights + KV cache) has to fit the GTT limit of
-# ~31 GB. 128k context stays cheap because only 10 of the 40 layers attend
+# ~31 GB (the IQ3_XXS build uses 22 GB). 128k context stays cheap because only 10 of the 40 layers attend
 # (sparse attention); the other 30 are linear. Sampling is the Qwen
 # recommendation for thinking mode.
-# Speculative decoding uses the model's own MTP head, drafting two tokens as
-# Unsloth recommends; MTP needs --parallel 1. Measured on the 890M: 20-23 t/s
-# generation, ~300 t/s prompt processing at 16k context.
+# Speculative decoding runs two drafters side by side. The model's own MTP head
+# drafts two tokens as Unsloth recommends (three measured no faster); MTP needs
+# --parallel 1. ngram-mod drafts from text already in the context, which is
+# what code edits and tool calls mostly repeat; a 32-token lookup instead of
+# the default 24 drafts less often but gets more accepted. Measured on the
+# 890M with Unsloth UD-Q4_K_XL, thinking off: code edit 44-75 t/s (MTP alone
+# 29-30), free text unchanged.
 llama_server_args:
   - --n-gpu-layers 99
   - --flash-attn on
@@ -59,8 +67,9 @@ llama_server_args:
   - --top-p 0.95
   - --top-k 20
   - --min-p 0
-  - --spec-type draft-mtp
+  - --spec-type draft-mtp,ngram-mod
   - --spec-draft-n-max 2
+  - --spec-ngram-mod-n-match 32
 
 # Register the endpoint as a provider in opencode.json.
 llama_server_configure_opencode: true
