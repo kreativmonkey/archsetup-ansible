@@ -31,9 +31,19 @@ Replaces the former `ollama` role and removes what that one left behind.
   setup that only worked with `HSA_OVERRIDE_GFX_VERSION`. llama.cpp on Vulkan
   measured 563 t/s prompt processing and 22 t/s generation for Qwen3.6-35B-A3B,
   against 110 and 18 t/s on the CPU.
-- **Vulkan, not ROCm.** On RDNA3.5 iGPUs Vulkan is at least as fast for
-  generation and needs no gfx overrides. The only system package is the Mesa
-  driver.
+- **Vulkan, not ROCm.** Measured on the 890M with b12994 and the production
+  args, Vulkan against the official ROCm 10.0 build (gfx1150 runs without
+  overrides): ROCm reads prompts ~15 % faster (327 vs 284 t/s at 10k tokens)
+  and generates free text at the same speed (26.4 vs 25.9 t/s), but code edits
+  drop to 62 instead of 76 t/s with MTP and ngram-mod. ROCm also needs
+  rocBLAS, hipBLAS and rocSOLVER (~1.2 GB); Vulkan needs only the Mesa driver.
+- **Not the NPU.** FastFlowLM 1.0.16 runs Qwen4-35B-A3B on the XDNA2 NPU.
+  Against llama.cpp on Vulkan, through the same chat API at temp 1.0: prompts
+  431 vs 258 t/s, free text 13.6 vs 23.0 t/s, code edits 13.9 (41.6 with its
+  DFlash2 draft) vs 48.4 t/s. DFlash2 does not help free text at temp 1.0
+  (~15 % of drafts accepted). FLM also pins ~22 GB, so it cannot run next to
+  llama-server, and the two engines' KV caches are not interchangeable, which
+  rules out NPU prefill plus GPU decode.
 - **The release is pinned.** llama.cpp renames flags between builds
   (`--no-mmap` became `--load-mode none`), and an unknown flag is a hard start
   failure. Bump `llama_server_release` and check `llama-server --help` against
